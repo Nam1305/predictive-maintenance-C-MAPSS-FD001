@@ -1,0 +1,5 @@
+,RMSE,MAE,NASA
+Baseline: đoán trung bình,41.72,36.93,315.94
+Linear Regression: raw sensor,19.9,15.12,6.77
+Linear Regression: rolling window,14.78,11.59,3.28
+Ridge (alpha=100): rolling window,15.01,11.83,3.32

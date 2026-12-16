@@ -47,7 +47,7 @@ predictive-maintenance/
 │   ├── 00_setup_and_data.ipynb        ✅
 │   ├── 01_eda.ipynb                   ✅
 │   ├── 02_labels_and_split.ipynb      ✅
-│   ├── 03_features_and_baseline.ipynb
+│   ├── 03_features_and_baseline.ipynb ✅
 │   ├── 04_tree_models.ipynb
 │   ├── 05_lstm_pytorch.ipynb
 │   ├── 06_explainability.ipynb
@@ -141,7 +141,7 @@ Nếu bị chậm, **ưu tiên giữ bước 7** (đây là điểm khác biệt
 
 ---
 
-### Bước 3: Feature engineering và model baseline · `03_features_and_baseline.ipynb`
+### Bước 3: Feature engineering và model baseline · `03_features_and_baseline.ipynb` ✅
 
 **Mục tiêu:** Có model đầu tiên và **mốc so sánh**. Hiểu cách tạo feature từ chuỗi thời gian và cách đánh giá model hồi quy.
 
@@ -310,8 +310,9 @@ Nếu bị chậm, **ưu tiên giữ bước 7** (đây là điểm khác biệt
 
 | Model | Val RMSE | Val MAE | Val NASA score | Test RMSE | Test NASA score |
 |---|---|---|---|---|---|
-| Baseline: dự đoán trung bình | | | | | |
-| Linear Regression / Ridge | | | | | |
+| Baseline: dự đoán trung bình | 41,7 | 36,9 | 315,9 (TB/dòng) | | |
+| Linear Regression (14 cảm biến thô) | 19,9 | 15,1 | 6,8 (TB/dòng) | | |
+| Linear Regression / Ridge α=100 (84 feature cửa sổ) | 14,8 / 15,0 | 11,6 / 11,8 | 3,3 / 3,3 (TB/dòng) | | |
 | Decision Tree | | | | | |
 | Random Forest | | | | | |
 | Gradient Boosting | | | | | |
@@ -330,7 +331,7 @@ Nếu bị chậm, **ưu tiên giữ bước 7** (đây là điểm khác biệt
 - [x] Bước 0: Môi trường và dữ liệu
 - [x] Bước 1: EDA
 - [x] Bước 2: Nhãn RUL và chia dữ liệu
-- [ ] Bước 3: Feature engineering và baseline
+- [x] Bước 3: Feature engineering và baseline
 - [ ] Bước 4: Model cây
 - [ ] Bước 5: LSTM với PyTorch
 - [ ] Bước 6: Giải thích model (SHAP)

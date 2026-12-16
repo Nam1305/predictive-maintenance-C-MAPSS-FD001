@@ -61,3 +61,24 @@ Ghi lại các khái niệm theo từng bước của project. Đọc lại file
 | **Data leakage** | Thông tin của tập đánh giá lọt vào lúc train, điểm đẹp giả | Chu kỳ liền kề của cùng động cơ nằm ở cả train và validation |
 | **Group split** | Chia theo nhóm, mỗi nhóm nằm trọn một bên | `GroupShuffleSplit(groups=unit)` |
 | **Overfit vào tập test** | Chọn model theo điểm test nên điểm test không còn trung thực | Lý do chỉ dùng test 1 lần |
+
+## Bước 3: Feature engineering và baseline
+
+| Thuật ngữ | Giải thích ngắn | Ví dụ trong project |
+|---|---|---|
+| **Baseline** | Cách đoán đơn giản nhất, làm mốc mà model thật phải vượt qua | Luôn đoán RUL trung bình của train: val RMSE 41,7 |
+| **MAE** | Trung bình trị tuyệt đối sai số: "trung bình lệch bao nhiêu cycle" | Linear Regression rolling: 11,6 |
+| **RMSE** | Bình phương từng sai số, lấy trung bình rồi khai căn; phạt nặng lỗi lớn, RMSE ≥ MAE | 14,8; khoảng cách với MAE cho biết có lỗi lớn |
+| **NASA score (asymmetric)** | Phạt late prediction (đoán RUL cao hơn thật) nặng hơn early prediction | Lệch 20 cycle: sớm 3,7, muộn 6,4 |
+| **Feature engineering** | Tự tạo feature mới từ dữ liệu thô để model dễ học | 14 sensor → 84 feature |
+| **Rolling window feature** | Thống kê trên N cycle gần nhất, chỉ dùng quá khứ, tính riêng từng engine | `s11_mean30`, `s11_std30`, `s11_slope30` |
+| **Slope (least squares)** | Độ dốc đường thẳng khớp qua N điểm = tốc độ thay đổi mỗi cycle; chống nhiễu tốt hơn (cuối − đầu)/N | `s11_slope30` tăng khoảng 3 lần ở 40 cycle cuối của engine 1 |
+| **Noise và √N** | Lấy trung bình N giá trị thì nhiễu giảm √N lần, nhưng trễ khoảng N/2 cycle | Dùng cả window 10 (nhanh) và 30 (mượt) |
+| **Standardization** | z = (x − mean) / std, đưa mọi feature về cùng thang; bắt buộc với Ridge và neural network, không cần với model cây | `StandardScaler` |
+| **Pipeline** | Gói scaler và model thành một khối: scaler chỉ học từ train, dùng lại đúng mean/std đó khi dự đoán | `make_pipeline(StandardScaler(), LinearRegression())` |
+| **Linear Regression** | RUL = w₀ + Σ wᵢ·xᵢ; tìm w sao cho tổng bình phương sai số trên train nhỏ nhất | 84 hệ số + 1 intercept |
+| **Clip dự đoán** | Kéo dự đoán ngoài khoảng hợp lệ về biên, không đổi model | `np.clip(pred, 0, 125)`: RMSE 15,7 → 14,8 |
+| **Underfit / Overfit** | Underfit: sai nhiều cả trên train (model quá đơn giản). Overfit: train tốt hơn validation nhiều (học thuộc) | Train 15,7 ≈ val 14,8 → underfit |
+| **Hyperparameter** | Tham số mình chọn, không phải model học; chọn trên validation | α của Ridge: chọn 100 (lớn nhất trong 2% so với tốt nhất) |
+| **Bootstrap** | Rút mẫu có hoàn lại để giả lập "có bộ dữ liệu hơi khác" | Rút 80 engine 20 lần, đo độ ổn định hệ số |
+| **Error theo nhóm RUL** | Sai số có dấu chia theo giai đoạn, cho biết model sai ở đâu và về phía nào | Late khoảng 15 cycle ở vùng RUL 26–75 |

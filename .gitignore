@@ -4,3 +4,5 @@ __pycache__/
 data/download/
 *.log
 data/
+reports/print/*.html
+models/
