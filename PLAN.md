@@ -46,7 +46,7 @@ predictive-maintenance/
 ├── notebooks/
 │   ├── 00_setup_and_data.ipynb        ✅
 │   ├── 01_eda.ipynb                   ✅
-│   ├── 02_labels_and_split.ipynb
+│   ├── 02_labels_and_split.ipynb      ✅
 │   ├── 03_features_and_baseline.ipynb
 │   ├── 04_tree_models.ipynb
 │   ├── 05_lstm_pytorch.ipynb
@@ -115,7 +115,7 @@ Nếu bị chậm, **ưu tiên giữ bước 7** (đây là điểm khác biệt
 
 ---
 
-### Bước 2: Tạo nhãn RUL và chia dữ liệu · `02_labels_and_split.ipynb`
+### Bước 2: Tạo nhãn RUL và chia dữ liệu · `02_labels_and_split.ipynb` ✅
 
 **Mục tiêu:** Biến dữ liệu thô thành bài toán **supervised learning**, và chia dữ liệu đúng cách để **không rò rỉ dữ liệu**.
 
@@ -329,7 +329,7 @@ Nếu bị chậm, **ưu tiên giữ bước 7** (đây là điểm khác biệt
 
 - [x] Bước 0: Môi trường và dữ liệu
 - [x] Bước 1: EDA
-- [ ] Bước 2: Nhãn RUL và chia dữ liệu
+- [x] Bước 2: Nhãn RUL và chia dữ liệu
 - [ ] Bước 3: Feature engineering và baseline
 - [ ] Bước 4: Model cây
 - [ ] Bước 5: LSTM với PyTorch

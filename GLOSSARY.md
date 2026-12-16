@@ -49,3 +49,15 @@ Ghi lại các khái niệm theo từng bước của project. Đọc lại file
 | **Tương quan Pearson (r)** | Mức hai biến cùng tăng giảm theo đường thẳng, từ −1 đến +1 | `s11` với RUL: r ≈ −0,70 |
 | **Đa cộng tuyến** | Nhiều feature trùng thông tin; làm hệ số Linear Regression lớn, trái dấu, không ổn định | `s9` và `s14`: r = 0,96 |
 | **Ridge (L2)** | Linear Regression có phạt tổng bình phương trọng số, chọn cách chia đều nên hệ số ổn định | Dùng ở bước 3 |
+
+## Bước 2: Nhãn RUL và chia dữ liệu
+
+| Thuật ngữ | Giải thích ngắn | Ví dụ trong project |
+|---|---|---|
+| **Supervised learning** | Học từ các cặp (X, y) có sẵn đáp án | X = cảm biến, y = RUL |
+| **Regression / Classification** | Đoán một con số liên tục / đoán một nhóm (có/không) | RUL là regression; "hỏng trong 30 chu kỳ?" là classification |
+| **Train / Validation / Test** | Model học / mình dùng để chọn model / đánh giá 1 lần ở cuối | 80 động cơ / 20 động cơ / `test_FD001` |
+| **RUL cắt trần (piecewise-linear)** | Nhãn đi ngang ở mức trần rồi mới giảm, khớp với lúc cảm biến bắt đầu đổi | `min(RUL, 125)`, 38,9% số dòng bị cắt |
+| **Data leakage** | Thông tin của tập đánh giá lọt vào lúc train, điểm đẹp giả | Chu kỳ liền kề của cùng động cơ nằm ở cả train và validation |
+| **Group split** | Chia theo nhóm, mỗi nhóm nằm trọn một bên | `GroupShuffleSplit(groups=unit)` |
+| **Overfit vào tập test** | Chọn model theo điểm test nên điểm test không còn trung thực | Lý do chỉ dùng test 1 lần |
