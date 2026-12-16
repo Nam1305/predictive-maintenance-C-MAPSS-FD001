@@ -6,3 +6,5 @@ shap
 jupyter
 ipykernel
 torch
+fastapi
+uvicorn
