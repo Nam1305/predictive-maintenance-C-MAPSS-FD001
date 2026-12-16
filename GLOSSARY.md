@@ -16,6 +16,10 @@ Ghi lại các khái niệm theo từng bước của project. Đọc lại file
 | **RUL (Remaining Useful Life)** | Số chu kỳ còn lại trước khi hỏng | Hỏng ở chu kỳ 200, đang ở chu kỳ 150 thì RUL = 50 |
 | **Predictive maintenance** | Bảo trì dựa trên dự đoán tình trạng từng máy, thay vì theo lịch cố định | Mục tiêu của cả project |
 | **Preventive (scheduled) maintenance** | Bảo trì định kỳ theo lịch, không nhìn vào tình trạng máy | Cách làm sẽ được dùng để so sánh ở bước 7 |
+| **Operating condition (setting)** | Chế độ vận hành: máy đang được cho chạy thế nào, không phải tình trạng sức khỏe | Độ cao, số Mach, góc ga; FD001 chỉ có 1 chế độ |
+| **Tập test bị cắt ngang** | Giữ dữ liệu từ chu kỳ 1, bỏ phần đuôi tới lúc hỏng, để giống tình huống dùng model thật | Đáp án RUL nằm trong `RUL_FD001.txt` |
+| **X và y** | X: đầu vào (feature); y: đáp án (nhãn) model phải đoán | X = giá trị cảm biến, y = RUL |
+| **K-Fold / GroupKFold** | Xoay vòng phần validation qua K phần; GroupKFold giữ mỗi nhóm nằm trọn trong một phần | Chia theo động cơ để tránh rò rỉ |
 
 **Thư viện**
 
@@ -27,3 +31,21 @@ Ghi lại các khái niệm theo từng bước của project. Đọc lại file
 | scikit-learn | Thuật toán ML cổ điển, chia dữ liệu, đánh giá model |
 | PyTorch | Deep Learning |
 | SHAP | Giải thích dự đoán của model |
+
+## Bước 1: EDA
+
+| Thuật ngữ | Giải thích ngắn | Ví dụ trong project |
+|---|---|---|
+| **EDA** | Khám phá dữ liệu trước khi làm model: thiếu, lỗi, phân bố, xu hướng, quan hệ | `01_eda.ipynb` |
+| **Thống kê mô tả** | count, mean, std, min, phân vị 25/50/75%, max | `describe()` |
+| **Mean và median** | Trung bình cộng và giá trị chính giữa; mean > median thì phân bố lệch phải | Tuổi thọ: mean 206 > median 199 |
+| **Độ lệch chuẩn (std)** | Mức dao động quanh trung bình; phụ thuộc đơn vị đo nên không dùng một mình để loại cột | `s8` có std 0,07 nhưng vẫn hữu ích |
+| **Phân vị, IQR** | Giá trị mà k% dữ liệu nằm dưới; IQR = khoảng từ 25% đến 75% | Tuổi thọ: IQR = 177 → 229 |
+| **Giá trị thiếu (NaN)** | Ô không có dữ liệu; kiểm tra bằng `isna()` | FD001 không có |
+| **Biến hằng (zero variance)** | Cột không (hoặc gần như không) đổi nên không mang thông tin | `s1, s5, s10, s16, s18, s19`, `s6` |
+| **Nhiễu** | Dao động ngẫu nhiên quanh tín hiệu thật; che xu hướng, gây báo động giả | Mọi cảm biến đều nhiễu |
+| **Rolling mean** | Trung bình N điểm gần nhất để làm mượt; trễ khoảng N/2 chu kỳ và mất N−1 điểm đầu | `rolling(20).mean()` |
+| **Degradation trend** | Xu hướng thay đổi của cảm biến khi máy xuống cấp | Cảm biến chỉ cong rõ trong 100–150 chu kỳ cuối |
+| **Tương quan Pearson (r)** | Mức hai biến cùng tăng giảm theo đường thẳng, từ −1 đến +1 | `s11` với RUL: r ≈ −0,70 |
+| **Đa cộng tuyến** | Nhiều feature trùng thông tin; làm hệ số Linear Regression lớn, trái dấu, không ổn định | `s9` và `s14`: r = 0,96 |
+| **Ridge (L2)** | Linear Regression có phạt tổng bình phương trọng số, chọn cách chia đều nên hệ số ổn định | Dùng ở bước 3 |
