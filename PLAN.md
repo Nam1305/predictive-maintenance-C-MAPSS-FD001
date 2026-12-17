@@ -39,19 +39,22 @@ Mỗi bước đi theo cùng một vòng:
 ```
 predictive-maintenance/
 ├── PLAN.md                  ← file này
-├── README.md                ← trang giới thiệu project (viết hoàn chỉnh ở bước 8)
+├── README.md                ← trang giới thiệu project (tiếng Anh, bước 8)
 ├── GLOSSARY.md              ← sổ tay thuật ngữ, cập nhật sau mỗi bước
-├── requirements.txt
+├── INTERVIEW.md             ← bài nói 2 phút + câu hỏi phỏng vấn (bước 8)
+├── requirements.txt         ← phiên bản đã pin
+├── app/                     ← dashboard FastAPI + JS (Fleet Health Monitor)
+├── deploy/                  ← bản tĩnh của dashboard cho Hugging Face Spaces
 ├── data/raw/                ← dữ liệu C-MAPSS (không đưa vào git)
 ├── notebooks/
 │   ├── 00_setup_and_data.ipynb        ✅
 │   ├── 01_eda.ipynb                   ✅
 │   ├── 02_labels_and_split.ipynb      ✅
 │   ├── 03_features_and_baseline.ipynb ✅
-│   ├── 04_tree_models.ipynb
-│   ├── 05_lstm_pytorch.ipynb
-│   ├── 06_explainability.ipynb
-│   └── 07_maintenance_policy.ipynb
+│   ├── 04_tree_models.ipynb           ✅
+│   ├── 05_lstm_pytorch.ipynb          ✅
+│   ├── 06_explainability.ipynb        ✅
+│   └── 07_maintenance_policy.ipynb    ✅
 ├── src/pm/                  ← hàm dùng chung (tách ra từ bước 3)
 │   ├── data.py              ← đọc dữ liệu, tạo nhãn RUL
 │   └── features.py          ← tạo feature cửa sổ trượt
@@ -71,7 +74,7 @@ predictive-maintenance/
 | | Chiều | 3. Feature engineering và model baseline | 2 giờ |
 | | Tối | 4. Model cây: Random Forest, Gradient Boosting | 2,5 giờ |
 | **2** | Sáng | 5. Deep Learning: LSTM với PyTorch | 3 giờ |
-| | Chiều | 6. Giải thích model (SHAP) | 1 giờ |
+| | Chiều | ✅ 6. Giải thích model (SHAP) | 1 giờ |
 | | | 7. Chính sách dừng máy theo chi phí | 2 giờ |
 | | Tối | 8. README, cập nhật CV, ôn phỏng vấn | 1,5 giờ |
 
@@ -173,7 +176,7 @@ Nếu bị chậm, **ưu tiên giữ bước 7** (đây là điểm khác biệt
 
 ---
 
-### Bước 4: Model cây · `04_tree_models.ipynb`
+### Bước 4: Model cây · `04_tree_models.ipynb` ✅
 
 **Mục tiêu:** Hiểu các model cây, hiện tượng **overfitting**, và cách **tune hyperparameter** đúng cách.
 
@@ -199,7 +202,7 @@ Nếu bị chậm, **ưu tiên giữ bước 7** (đây là điểm khác biệt
 
 ---
 
-### Bước 5: Deep Learning với LSTM (PyTorch) · `05_lstm_pytorch.ipynb`
+### Bước 5: Deep Learning với LSTM (PyTorch) · `05_lstm_pytorch.ipynb` ✅
 
 **Mục tiêu:** Hiểu cách mạng nơ-ron học, và vì sao LSTM hợp với chuỗi thời gian. Viết được vòng train bằng PyTorch.
 
@@ -230,7 +233,7 @@ Nếu bị chậm, **ưu tiên giữ bước 7** (đây là điểm khác biệt
 
 ---
 
-### Bước 6: Giải thích model · `06_explainability.ipynb`
+### Bước 6: Giải thích model · `06_explainability.ipynb` ✅
 
 **Mục tiêu:** Trả lời câu hỏi *"vì sao model nói máy sắp hỏng?"*. Kỹ sư sản xuất chỉ tin và dùng model khi hiểu được lý do.
 
@@ -251,9 +254,16 @@ Nếu bị chậm, **ưu tiên giữ bước 7** (đây là điểm khác biệt
 - Vì sao trong nhà máy, model giải thích được thường được ưu tiên hơn model chính xác hơn một chút nhưng là "hộp đen"?
 - Giá trị SHAP dương của một feature có ý nghĩa gì với dự đoán RUL?
 
+**Kết quả chính**
+- Sensor quan trọng nhất: **`s4`, `s2`, `s15`, `s11`** (nhiệt độ, áp suất, bypass ratio) và cặp tốc độ lõi **`s9`/`s14`**. Permutation và SHAP đồng ý cao (Spearman 0,90).
+- Drop-column (GroupKFold CV): bỏ một sensor bất kỳ tăng ≤ 0,24 RMSE (trùng thông tin); bỏ cặp `s9`/`s14` tăng **1,44**. Permutation từng feature bị chia nhỏ hoặc thổi phồng khi feature correlated.
+- SHAP dependence: "đi ngang rồi gãy" tại một ngưỡng (`s4_mean10` ≈ 1.412,5), giải thích vì sao linear model underfit.
+- Late prediction nặng nhất trên test (engine 67, +32 cycle): sensor trông khỏe hơn 90% engine cùng RUL → giới hạn ở dữ liệu, bước 7 cần biên an toàn.
+- So với EDA: chiều ảnh hưởng khớp, thứ hạng khác (Spearman 0,26) vì correlation đo từng sensor riêng lẻ, model đo thông tin bổ sung.
+
 ---
 
-### Bước 7: Chính sách dừng máy theo chi phí · `07_maintenance_policy.ipynb`
+### Bước 7: Chính sách dừng máy theo chi phí · `07_maintenance_policy.ipynb` ✅
 
 **Mục tiêu:** Biến con số RUL thành **quyết định** dừng máy và đo được **lợi ích bằng tiền**. Đây là điểm khác biệt chính của project.
 
@@ -284,9 +294,25 @@ Nếu bị chậm, **ưu tiên giữ bước 7** (đây là điểm khác biệt
 - Nếu chi phí hỏng đột ngột tăng gấp đôi, ngưỡng θ nên tăng hay giảm? Vì sao?
 - Vì sao chọn θ dựa trên chi phí lại tốt hơn chọn θ dựa trên RMSE?
 
+**Kết quả chính**
+- Đo bằng **cost rate** (chi phí / 1.000 cycle vận hành), để tuổi thọ bỏ phí được tính tiền tự động. T và θ chọn trên **dự đoán out-of-fold của 80 engine train** (in-sample RMSE 6,8 so với OOF 13,7: chọn θ trên in-sample sẽ quá sát), báo cáo trên 20 engine validation. Test không mô phỏng được vì dữ liệu dừng trước khi hỏng.
+- Scheduled: T* = 127, ngay dưới tuổi thọ ngắn nhất (128) → bỏ phí 39% tuổi thọ. Predictive: θ* = 11 → **5,17 so với 7,87 / 1.000 cycle, tiết kiệm 34% (bootstrap 90%: 29–39%), 0/20 engine hỏng**, dùng 95% tuổi thọ.
+- Đường cost bất đối xứng: θ* − 5 tốn thêm 84% (8 engine hỏng), θ* + 5 chỉ thêm 3% → khi triển khai nên có biên an toàn (θ = 16 vẫn tiết kiệm 32%).
+- Sensitivity (C_fail / C_pm = 5, 10, 20): predictive vẫn rẻ hơn 34–41%. Hỏng càng đắt thì T* giảm (184 → 127), θ* tăng 9 → 11 rồi đứng yên (80 engine không có lần hỏng hiếm hơn để phạt).
+- Classification view (hỏng trong 30 cycle?): precision 1,00, recall 0,35 theo dòng, nhưng 20/20 engine dừng kịp. θ chọn theo F1 (31) đắt hơn 12% → θ phải chọn bằng chi phí.
+- Giá trị của model: Ridge đạt 88%, GB đạt 92% mức tiết kiệm tối đa (perfect model 4,94). Phần lớn giá trị đến từ việc chuyển sang bảo trì theo tình trạng máy.
+
 ---
 
 ### Bước 8: Hoàn thiện, cập nhật CV và ôn phỏng vấn
+
+**Đã làm**
+- `README.md` tiếng Anh: bài toán, dữ liệu, leakage, bảng model, explainability, bảng chính sách, giới hạn, cách chạy lại, link dashboard trên Hugging Face.
+- Chạy lại toàn bộ 8 notebook từ đầu (`nbconvert --execute`): không lỗi, 9 file `reports/results/*.csv` giống hệt bản trước → kết quả tái lập được.
+- `requirements.txt` đã pin phiên bản (Python 3.14, torch CPU).
+- CV: cập nhật mục project trong `CV/cv_AIE_HOYA.tex` (file HOYA đã có sẵn, `cv_AIE.tex` giữ nguyên) với số thật: test RMSE 14,1 so với 16,7, tiết kiệm 34%, 0/20 hỏng; bỏ "1D-CNN" vì chưa làm; thêm Scikit-learn vào Technical Skills.
+- `INTERVIEW.md`: bài nói 2 phút (tiếng Anh), trả lời 3 câu hỏi chuẩn bị thêm, bảng câu hỏi dễ bị hỏi vặn.
+- Còn lại: push lên GitHub (cần tạo repo public), tự ôn theo `INTERVIEW.md`.
 
 **Công việc**
 1. **README.md** (tiếng Anh): bài toán, dữ liệu, cách tiếp cận, bảng kết quả, 3–4 biểu đồ chính, giới hạn và hướng phát triển, hướng dẫn chạy lại.
@@ -310,19 +336,27 @@ Nếu bị chậm, **ưu tiên giữ bước 7** (đây là điểm khác biệt
 
 | Model | Val RMSE | Val MAE | Val NASA score | Test RMSE | Test NASA score |
 |---|---|---|---|---|---|
-| Baseline: dự đoán trung bình | 41,7 | 36,9 | 315,9 (TB/dòng) | | |
+| Baseline: dự đoán trung bình | 41,7 | 36,9 | 315,9 (TB/dòng) | 43,1 | 33.629 |
 | Linear Regression (14 cảm biến thô) | 19,9 | 15,1 | 6,8 (TB/dòng) | | |
-| Linear Regression / Ridge α=100 (84 feature cửa sổ) | 14,8 / 15,0 | 11,6 / 11,8 | 3,3 / 3,3 (TB/dòng) | | |
-| Decision Tree | | | | | |
-| Random Forest | | | | | |
-| Gradient Boosting | | | | | |
-| LSTM | | | | | |
+| Linear Regression / Ridge α=100 (84 feature cửa sổ) | 14,8 / 15,0 | 11,6 / 11,8 | 3,3 / 3,3 (TB/dòng) | – / 16,7 | – / 438 |
+| Decision Tree (không giới hạn / max_depth=7) | 19,9 / 15,9 | 12,2 / 10,9 | 25,2 / 7,5 | | |
+| Random Forest (200 cây, max_features=0,33) | 12,1 | 8,7 | 2,65 | | |
+| **Gradient Boosting (tuned, GroupKFold CV 13,7)** | **11,5** | **8,1** | **2,36** | **14,1** | **288** |
+| LSTM 1 layer, hidden 32 (3 seed: trung bình ± std) | 12,43 ± 0,20 | 8,6 | 2,70 | 15,45 ± 1,07 | 285–711 |
+| LSTM ensemble 3 seed | 11,9 | 8,4 | 2,42 | 15,0 | 403 |
 
-| Chính sách | Tổng chi phí | Số lần hỏng đột ngột | Số chu kỳ bỏ phí trung bình |
-|---|---|---|---|
-| Chạy đến khi hỏng | | | |
-| Bảo trì định kỳ (T = ...) | | | |
-| Bảo trì dự đoán (θ = ...) | | | |
+Test: model train lại trên 100 engine với hyperparameter đã chọn; RUL thật không cap; NASA score là **tổng** trên 100 engine (định nghĩa chính thức).
+
+| Chính sách (20 engine validation, C_pm = 1, C_fail = 10) | Chi phí / 1.000 cycle | Số lần hỏng đột ngột | Cycle bỏ phí trung bình | Tiết kiệm so với định kỳ |
+|---|---|---|---|---|
+| Chạy đến khi hỏng | 49,14 | 20/20 | 0 | – |
+| Bảo trì định kỳ (T = 127) | 7,87 | 0/20 | 76,5 | 0% |
+| **Bảo trì dự đoán, GB (θ = 11)** | **5,17** | **0/20** | **10,1** | **34% (29–39%)** |
+| Bảo trì dự đoán, GB (θ = 16, biên an toàn) | 5,32 | 0/20 | 15,6 | 32% |
+| Bảo trì dự đoán, Ridge (θ = 18) | 5,28 | 0/20 | 14,1 | 33% |
+| Perfect model (mốc lý thuyết) | 4,94 | 0/20 | 1,0 | 37% |
+
+Tổng chi phí của 20 engine đánh lừa: định kỳ và dự đoán đều tốn 20 đơn vị, nhưng sản xuất được 2.540 so với 3.869 cycle. T, θ chọn trên train (out-of-fold); khoảng trong ngoặc là bootstrap 90% theo engine.
 
 ---
 
@@ -332,11 +366,11 @@ Nếu bị chậm, **ưu tiên giữ bước 7** (đây là điểm khác biệt
 - [x] Bước 1: EDA
 - [x] Bước 2: Nhãn RUL và chia dữ liệu
 - [x] Bước 3: Feature engineering và baseline
-- [ ] Bước 4: Model cây
-- [ ] Bước 5: LSTM với PyTorch
-- [ ] Bước 6: Giải thích model (SHAP)
-- [ ] Bước 7: Chính sách dừng máy theo chi phí
-- [ ] Bước 8: README, CV, ôn phỏng vấn
+- [x] Bước 4: Model cây
+- [x] Bước 5: LSTM với PyTorch
+- [x] Bước 6: Giải thích model (SHAP)
+- [x] Bước 7: Chính sách dừng máy theo chi phí
+- [x] Bước 8: README, CV, ôn phỏng vấn (còn push GitHub)
 
 ## 8. Rủi ro và cách xử lý
 

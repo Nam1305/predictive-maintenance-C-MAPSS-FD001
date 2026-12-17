@@ -1,10 +1,27 @@
-numpy
-pandas
-matplotlib
-scikit-learn
-shap
-jupyter
-ipykernel
-torch
-fastapi
-uvicorn
+# Tested with Python 3.14 on Windows (CPU only).
+# Pinned to the versions used to produce the results in README.md.
+
+# Data, plots, classic ML
+numpy==2.5.5
+pandas==3.1.2
+scipy==1.18.1
+matplotlib==3.11.2
+scikit-learn==1.10.0
+joblib==1.6.0
+shap==0.54.1
+
+# Deep learning (CPU build: pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu)
+torch==2.15.0
+
+# Notebooks
+jupyter==1.1.1
+notebook==7.6.6
+ipykernel==7.4.0
+nbconvert==7.18.0
+
+# Dashboard (app/)
+fastapi==0.136.3
+uvicorn==0.47.0
+
+# Optional: upload the static dashboard to Hugging Face Spaces (deploy/build_static.py --upload)
+# huggingface_hub==1.16.1
