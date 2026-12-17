@@ -47,7 +47,12 @@ async def sim_loop():
     # Vòng lặp nền: mỗi 1/speed giây tiến 1 tick. Chạy cùng event loop với API → không cần lock
     while True:
         if state.running and fleet is not None:
-            fleet.step()
+            try:
+                fleet.step()
+            except Exception as e:
+                # Không để 1 tick lỗi giết vòng lặp: task nền chết thì mô phỏng đứng im mãi mà không báo gì.
+                # In lỗi ra log (xem được trên server) rồi chạy tiếp tick sau.
+                print(f"[sim_loop] tick {fleet.tick} lỗi: {e!r}", flush=True)
         await asyncio.sleep(1.0 / state.speed)
 
 
@@ -204,6 +209,17 @@ def predict(body: PredictIn):
 
 
 # ------------------------------------------------------------------ frontend
+@app.middleware("http")
+async def no_cache_frontend(request, call_next):
+    # Không có header này, trình duyệt tự giữ app.js/charts.js cũ một lúc sau khi sửa code
+    # → HTML mới nhưng JS cũ, giao diện thiếu phần mới. "no-cache" = vẫn lưu, nhưng mỗi lần dùng phải hỏi lại
+    # server (ETag): file không đổi thì server trả 304, gần như không tốn gì.
+    response = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/static"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 app.mount("/static", StaticFiles(directory=FRONTEND), name="static")
 
 

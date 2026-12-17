@@ -99,7 +99,8 @@ class Engine:
 class Fleet:
     def __init__(self, predictors: dict[str, BasePredictor], size: int = 12, seed: int = 42):
         self.predictors = predictors
-        self.model = "linear_rolling" if "linear_rolling" in predictors else next(iter(predictors))
+        # Mặc định: Gradient Boosting (val RMSE tốt nhất, cũng là model bước 7 dùng để tối ưu ngưỡng)
+        self.model = next((m for m in ("gradient_boosting", "linear_rolling") if m in predictors), next(iter(predictors)))
         self.policy = Policy()
         df = add_rul(load_data("train_FD001"))
         _, val_units = load_split()
@@ -155,13 +156,23 @@ class Fleet:
         p = self.predictors[name]
         cache = e.preds.setdefault(name, {})
         hist = e.source.history()
+        cycles = hist["cycle"].astype(int).to_numpy()
         rows = range(len(hist)) if backfill else [len(hist) - 1]
-        for i in rows:
-            c = int(hist["cycle"].iloc[i])
-            if c in cache or i + 1 < p.min_history:
-                continue
+        # Chỉ tính các cycle chưa có trong cache (và đã đủ min_history)
+        todo = [i for i in rows if int(cycles[i]) not in cache and i + 1 >= p.min_history]
+        if not todo:
+            return
+        batch = type(p).predict_all is not BasePredictor.predict_all   # model có cài predict_all riêng không
+        if batch and len(todo) > 3:
+            # Thiếu nhiều cycle (mở chi tiết lần đầu, đổi model): 1 lần gọi batch cho cả lịch sử,
+            # kết quả giống hệt gọi predict() từng dòng (đã kiểm tra), chỉ nhanh hơn nhiều
+            preds = p.predict_all(hist)
+            for i in todo:
+                cache[int(cycles[i])] = round(float(preds[i]), 2)
+            return
+        for i in todo:
             h = hist.iloc[: i + 1]   # chỉ dữ liệu tới cycle đó: không nhìn trước tương lai
-            cache[c] = round(p.predict(h, {"true_rul": int(h["RUL"].iloc[-1]), "unit": e.unit}), 2)
+            cache[int(cycles[i])] = round(p.predict(h, {"true_rul": int(h["RUL"].iloc[-1]), "unit": e.unit}), 2)
 
     def pred_rul(self, e: Engine):
         return e.preds.get(self.model, {}).get(e.cycle)
@@ -283,12 +294,65 @@ class Fleet:
     def engine_detail(self, e: Engine):
         hist = e.source.history()
         cache = e.preds.get(self.model, {})
+        cycles = hist["cycle"].astype(int).tolist()
+        true_capped = hist["RUL"].clip(upper=RUL_CAP).astype(int).tolist()
         return {
             **self.engine_summary(e),
             "history": {
-                "cycle": hist["cycle"].astype(int).tolist(),
-                "true_rul": hist["RUL"].clip(upper=RUL_CAP).astype(int).tolist(),
-                "pred_rul": [cache.get(int(c)) for c in hist["cycle"]],
+                "cycle": cycles,
+                "true_rul": true_capped,
+                "pred_rul": [cache.get(c) for c in cycles],
                 "sensors": {s: hist[s].round(4).tolist() for s in SENSORS},
             },
+            "compare": self.compare_models(e),
+        }
+
+    def compare_models(self, e: Engine):
+        """Dự đoán của MỌI model thật trên cùng 1 engine + các chỉ số để so sánh chúng.
+
+        Chỉ tính khi mở chi tiết engine (lười): mỗi tick mô phỏng vẫn chỉ chạy model đang chọn.
+        Lần mở đầu backfill cả lịch sử bằng predict_all, các lần poll sau chỉ tính thêm cycle mới.
+        """
+        if e.status in ("maintenance", "failed"):
+            return None   # engine đang nằm xưởng: không có dữ liệu đời mới để so
+        hist = e.source.history()
+        cycles = hist["cycle"].astype(int).tolist()
+        true = hist["RUL"].clip(upper=RUL_CAP).to_numpy(dtype=float)
+        out = {}
+        for name, p in self.predictors.items():
+            if not p.compare:
+                continue
+            self._predict(e, backfill=True, model=name)
+            cache = e.preds[name]
+            pred = [cache.get(c) for c in cycles]
+            out[name] = {"pred": pred, **self._compare_stats(pred, true)}
+        return {"models": out, "active": self.model}
+
+    def _compare_stats(self, pred, true):
+        """Các chỉ số đọc được trên 1 engine. err = dự đoán − thật (cap 125): > 0 là đoán MUỘN (nguy hiểm)."""
+        ok = np.array([v is not None for v in pred])
+        p = np.array([v if v is not None else np.nan for v in pred], dtype=float)
+        err = p - true
+        e_ok, t_ok = err[ok], true[ok]
+        near = t_ok <= 50   # vùng gần hỏng: nơi quyết định bảo trì thật sự xảy ra
+        r = lambda x: None if x is None or not np.isfinite(x) else round(float(x), 2)
+        rmse = lambda d: float(np.sqrt(np.mean(d ** 2))) if len(d) else None
+
+        def first_alarm(th):
+            # Cycle đầu tiên model báo RUL ≤ ngưỡng (không tính hysteresis), kèm RUL thật lúc đó
+            idx = np.flatnonzero(ok & (p <= th))
+            return None if not len(idx) else {"index": int(idx[0]), "true_rul": int(true[idx[0]])}
+
+        return {
+            "now": r(p[-1]) if ok[-1] else None,
+            "err_now": r(err[-1]) if ok[-1] else None,
+            "rmse": r(rmse(e_ok)),                                   # toàn bộ lịch sử tới giờ
+            "rmse_near": r(rmse(e_ok[near])) if near.any() else None,  # chỉ cycle có RUL thật ≤ 50
+            "bias": r(e_ok.mean()) if len(e_ok) else None,           # trung bình (dự đoán − thật)
+            "late_share": r((e_ok > 0).mean() * 100) if len(e_ok) else None,  # % cycle đoán muộn
+            # Độ "rung": trung bình |dự đoán(t) − dự đoán(t−1)|. RUL thật giảm đều 1/cycle (hoặc đứng ở 125),
+            # model rung nhiều → đèn cảnh báo dễ nhấp nháy, khó tin
+            "jitter": r(np.nanmean(np.abs(np.diff(p)))) if ok.sum() > 1 else None,
+            "first_warning": first_alarm(self.policy.warning_rul),
+            "first_critical": first_alarm(self.policy.critical_rul),
         }

@@ -27,7 +27,7 @@ const Charts = (() => {
   }
 
   // Biểu đồ nhỏ trên thẻ engine: đường RUL dự đoán + đường ngưỡng
-  function sparkline(el, values, { min = 0, max = 125, color = "#58a6ff", lines = [] } = {}) {
+  function sparkline(el, values, { min = 0, max = 125, color = "#6b7686", lines = [] } = {}) {
     const w = el.clientWidth || 200, h = el.clientHeight || 38;
     const xs = values.map((_, i) => i);
     const sx = scale(0, Math.max(values.length - 1, 1), 0, w);
@@ -42,10 +42,35 @@ const Charts = (() => {
       <path d="${d}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
   }
 
-  // Biểu đồ đầy đủ có trục: dùng trong bảng chi tiết
-  function lineChart(el, { x, series, ymin, ymax, bands = [], hlines = [], compact = false }) {
+  // Biểu đồ đầy đủ có trục: dùng trong bảng chi tiết.
+  // Tuỳ chọn thêm: hover (crosshair + tooltip theo cycle), endLabels (tên series ở cuối đường), legend.
+  function lineChart(el, opts) {
+    el._opts = opts;
+    if (opts.hover && !el._hoverBound) {
+      // Gắn sự kiện 1 lần; mỗi lần dữ liệu đổi (poll 500 ms) vẽ lại nhưng vẫn giữ vị trí chuột
+      el._hoverBound = true;
+      el.style.position = "relative";
+      el.addEventListener("mousemove", (ev) => { el._mx = ev.clientX - el.getBoundingClientRect().left; draw(el); });
+      el.addEventListener("mouseleave", () => { el._mx = null; draw(el); });
+    }
+    draw(el);
+  }
+
+  // Đẩy các nhãn cuối đường ra xa nhau tối thiểu `gap` px để không chồng chữ
+  function spread(items, gap, lo, hi) {
+    items.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < items.length; i++) items[i].y = Math.max(items[i].y, items[i - 1].y + gap);
+    const over = items.length ? items[items.length - 1].y - hi : 0;
+    if (over > 0) for (const it of items) it.y -= over;
+    for (const it of items) it.y = Math.max(it.y, lo);
+    return items;
+  }
+
+  function draw(el) {
+    const { x, series, ymin, ymax, bands = [], hlines = [], compact = false,
+            hover = false, endLabels = false, legend = true, fmt = (v) => v.toFixed(1) } = el._opts;
     const w = el.clientWidth || 400, h = el.clientHeight || 200;
-    const m = compact ? { l: 4, r: 4, t: 4, b: 4 } : { l: 40, r: 12, t: 10, b: 24 };
+    const m = compact ? { l: 4, r: 4, t: 4, b: 4 } : { l: 40, r: endLabels ? 118 : 12, t: 10, b: 24 };
     const all = series.flatMap((s) => s.values).filter((v) => v != null);
     const lo = ymin ?? Math.min(...all, ...bands.map((b) => b.y0));
     const hi = ymax ?? Math.max(...all, ...bands.map((b) => b.y1));
@@ -75,17 +100,41 @@ const Charts = (() => {
     // Chấm ở điểm mới nhất của series đầu tiên: "bây giờ" đang ở đâu
     const last = series[0].values.length - 1;
     if (last >= 0 && series[0].values[last] != null)
-      s += `<circle cx="${sx(x[last])}" cy="${sy(series[0].values[last])}" r="3.5" fill="${series[0].color}"/>`;
-    // Chú thích
-    if (!compact) {
+      s += `<circle cx="${sx(x[last])}" cy="${sy(series[0].values[last])}" r="3.5" fill="${series[0].color}" stroke="#fff" stroke-width="2"/>`;
+    // Nhãn ở cuối mỗi đường: đoạn màu (nhận diện) + chữ màu text (không tô chữ bằng màu series)
+    if (endLabels && !compact) {
+      const items = series.filter((q) => q.label && q.values[last] != null)
+        .map((q) => ({ q, y: sy(q.values[last]) }));
+      for (const it of spread(items, 13, m.t + 4, h - m.b)) {
+        const xa = w - m.r + 6;
+        s += `<line x1="${xa}" x2="${xa + 10}" y1="${it.y}" y2="${it.y}" stroke="${it.q.color}" stroke-width="2.5" ${it.q.dash ? `stroke-dasharray="3 2"` : ""}/>
+              <text x="${xa + 14}" y="${it.y + 4}" class="chart-legend" font-size="11">${it.q.label} ${fmt(it.q.values[last])}</text>`;
+      }
+    }
+    // Chú thích dạng hàng trên cùng (tắt được khi đã có chú thích HTML bên ngoài)
+    if (legend && !compact) {
       let lx = m.l + 8;
       for (const se of series.filter((q) => q.label)) {
         s += `<line x1="${lx}" x2="${lx + 16}" y1="${m.t + 8}" y2="${m.t + 8}" stroke="${se.color}" stroke-width="2" ${se.dash ? `stroke-dasharray="${se.dash}"` : ""}/>
-              <text x="${lx + 20}" y="${m.t + 11}" fill="#c9d1d9" font-size="11">${se.label}</text>`;
+              <text x="${lx + 20}" y="${m.t + 11}" class="chart-legend" font-size="11">${se.label}</text>`;
         lx += 30 + se.label.length * 6;
       }
     }
-    el.innerHTML = `<svg viewBox="0 0 ${w} ${h}">${s}</svg>`;
+    // Crosshair: đường dọc ở cycle gần chuột nhất + chấm trên mỗi series + tooltip liệt kê giá trị
+    let tip = "";
+    if (hover && el._mx != null && el._mx >= m.l && el._mx <= w - m.r) {
+      const xv = x[0] + ((el._mx - m.l) / (w - m.l - m.r)) * (x[x.length - 1] - x[0]);
+      let i = 0;
+      for (let k = 1; k < x.length; k++) if (Math.abs(x[k] - xv) < Math.abs(x[i] - xv)) i = k;
+      const cx = sx(x[i]);
+      s += `<line x1="${cx}" x2="${cx}" y1="${m.t}" y2="${h - m.b}" stroke="#5d6774" stroke-width="1" opacity=".6"/>`;
+      const rows = series.filter((q) => q.label && q.values[i] != null);
+      for (const q of rows) s += `<circle cx="${cx}" cy="${sy(q.values[i])}" r="4" fill="${q.color}" stroke="#fff" stroke-width="2"/>`;
+      const left = cx + 14 + 170 > w ? cx - 14 - 170 : cx + 14;
+      tip = `<div class="chart-tip" style="left:${left}px;top:${m.t}px"><b>cycle ${x[i]}</b>` +
+        rows.map((q) => `<div><i style="background:${q.color}"></i>${q.label}<span>${fmt(q.values[i])}</span></div>`).join("") + `</div>`;
+    }
+    el.innerHTML = `<svg viewBox="0 0 ${w} ${h}">${s}</svg>${tip}`;
   }
 
   return { sparkline, lineChart };

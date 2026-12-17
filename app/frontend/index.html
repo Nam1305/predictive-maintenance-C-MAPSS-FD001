@@ -3,79 +3,115 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fleet Health Monitor · C-MAPSS</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <title>Phạm Hoàng Nam · Predictive Maintenance System</title>
+  <link rel="stylesheet" href="/static/style.css?v=2">
 </head>
 <body>
-  <!-- Thanh trên cùng: tên hệ thống + điều khiển mô phỏng -->
+  <!-- Thanh trên cùng: thương hiệu + thông tin nhà máy + đồng hồ ca làm việc + trạng thái kết nối.
+       Theo kiểu hệ thống thật: không đặt nút điều khiển mô phỏng ở đây (đã gom vào panel Demo). -->
+  <div class="chrome">
   <header class="topbar">
     <div class="brand">
-      <span class="brand-mark"></span>
-      <div>
-        <div class="brand-title">Fleet Health Monitor</div>
-        <div class="brand-sub">NASA C-MAPSS FD001 · replay validation engines</div>
+      <span class="wordmark">PHẠM HOÀNG NAM</span>
+      <div class="brand-text">
+        <div class="brand-title">Predictive Maintenance System</div>
+        <div class="brand-sub">予知保全システム · Fleet Health Monitor</div>
       </div>
     </div>
 
-    <div class="controls">
-      <button id="btn-play" class="btn btn-primary" title="Chạy / tạm dừng (Space)">⏸ Tạm dừng</button>
-      <button id="btn-step" class="btn" title="Tiến 1 cycle">⏭ 1 cycle</button>
-      <label class="ctl">Tốc độ
-        <select id="sel-speed">
-          <option value="1">1×</option><option value="2" selected>2×</option>
-          <option value="5">5×</option><option value="10">10×</option><option value="25">25×</option>
-        </select>
-      </label>
-      <label class="ctl">Model
-        <select id="sel-model"></select>
-      </label>
-      <label class="ctl">Fleet
-        <select id="sel-size">
-          <option>6</option><option>9</option><option selected>12</option><option>16</option><option>20</option>
-        </select>
-      </label>
-      <button id="btn-reset" class="btn">↺ Reset</button>
-      <div class="tick">tick <b id="tick">0</b></div>
-      <div id="conn" class="conn">●</div>
+    <div class="top-info">
+      <div class="info-block">
+        <div class="info-label">Nhà máy · 工場</div>
+        <div class="info-value" id="plant-name"></div>
+      </div>
+      <div class="info-block">
+        <div class="info-label" id="shift-label">Ca</div>
+        <div class="info-value mono" id="clock">--:--:--</div>
+      </div>
+      <div class="info-block">
+        <div class="info-label">Hệ thống · システム</div>
+        <div class="info-value"><span id="conn" class="conn">● ONLINE</span></div>
+      </div>
+      <span class="sim-badge" title="Dữ liệu sensor là replay từ NASA C-MAPSS FD001, không phải máy thật">SIMULATION</span>
     </div>
   </header>
 
+  <!-- Thanh phụ: breadcrumb vị trí + model đang dùng + tick dữ liệu mới nhất -->
+  <nav class="subbar">
+    <div class="crumbs" id="crumbs"></div>
+    <div class="subbar-right">
+      <span>Model RUL: <b id="model-name">–</b></span>
+      <span>Ngưỡng: <b class="t-warn">▲ <span id="sb-warn">60</span></b> / <b class="t-crit">◆ <span id="sb-crit">25</span></b> cycle</span>
+      <span>Cập nhật: tick <b id="tick" class="mono">0</b></span>
+    </div>
+  </nav>
+  </div>
+
   <!-- Hàng KPI -->
+  <div class="band-title">Tổng quan vận hành <span class="jp">稼働状況</span></div>
   <section class="kpis" id="kpis"></section>
 
   <main class="layout">
-    <!-- Lưới engine -->
+    <!-- Danh sách thiết bị, gom theo Line -->
     <section>
       <div class="section-head">
-        <h2>Engines</h2>
+        <h2>Thiết bị <span class="jp">設備一覧</span></h2>
         <div class="legend">
-          <span class="pill ok">Bình thường</span>
-          <span class="pill warning">Cảnh báo</span>
-          <span class="pill critical">Nên bảo trì</span>
-          <span class="pill maintenance">Đang bảo trì</span>
-          <span class="pill failed">Hỏng</span>
-          <label class="check"><input type="checkbox" id="chk-true"> Hiện RUL thật</label>
+          <span class="pill ok" title="正常">Bình thường</span>
+          <span class="pill warning" title="注意">Cảnh báo</span>
+          <span class="pill critical" title="要保全">Nên bảo trì</span>
+          <span class="pill maintenance" title="保全中">Đang bảo trì</span>
+          <span class="pill failed" title="故障">Hỏng</span>
           <label class="ctl">Sắp xếp
             <select id="sel-sort">
-              <option value="slot">Theo vị trí</option>
+              <option value="slot">Theo Line</option>
               <option value="risk">Nguy cơ cao trước</option>
             </select>
           </label>
         </div>
       </div>
-      <div class="grid" id="grid"></div>
+      <div id="grid"></div>
     </section>
 
-    <!-- Cột phải: chính sách + log sự kiện -->
+    <!-- Cột phải: Demo (mô phỏng) + chính sách + log sự kiện -->
     <aside class="side">
+      <details class="panel panel-demo" open>
+        <summary>
+          <h3>Demo · Mô phỏng <span class="jp">シミュレーション</span></h3>
+          <span class="sim-tag" id="sim-state">RUNNING</span>
+        </summary>
+        <div class="demo-row">
+          <button id="btn-play" class="btn btn-primary" title="Chạy / tạm dừng (Space)">⏸ Tạm dừng</button>
+          <button id="btn-step" class="btn" title="Tiến 1 cycle">⏭ 1 cycle</button>
+          <button id="btn-reset" class="btn" title="Khởi tạo lại fleet">↺ Reset</button>
+        </div>
+        <div class="demo-grid">
+          <label class="ctl">Tốc độ
+            <select id="sel-speed">
+              <option value="1">1×</option><option value="2" selected>2×</option>
+              <option value="5">5×</option><option value="10">10×</option><option value="25">25×</option>
+            </select>
+          </label>
+          <label class="ctl">Số engine
+            <select id="sel-size">
+              <option>6</option><option>9</option><option selected>12</option><option>16</option><option>20</option>
+            </select>
+          </label>
+          <label class="ctl wide">Model
+            <select id="sel-model"></select>
+          </label>
+        </div>
+        <label class="check"><input type="checkbox" id="chk-true"> Hiện RUL thật (chỉ có khi mô phỏng)</label>
+      </details>
+
       <div class="panel">
-        <h3>Chính sách bảo trì</h3>
+        <h3>Chính sách bảo trì <span class="jp">保全方針</span></h3>
         <div class="field">
-          <div class="field-row"><span>Ngưỡng cảnh báo</span><b><span id="v-warn">60</span> cycle</b></div>
+          <div class="field-row"><span><span class="t-warn">▲</span> Ngưỡng cảnh báo</span><b><span id="v-warn">60</span> cycle</b></div>
           <input type="range" id="rng-warn" min="10" max="120" step="5" value="60">
         </div>
         <div class="field">
-          <div class="field-row"><span>Ngưỡng nên bảo trì</span><b><span id="v-crit">25</span> cycle</b></div>
+          <div class="field-row"><span><span class="t-crit">◆</span> Ngưỡng nên bảo trì</span><b><span id="v-crit">25</span> cycle</b></div>
           <input type="range" id="rng-crit" min="0" max="80" step="5" value="25">
         </div>
         <label class="check block"><input type="checkbox" id="chk-auto"> Tự động bảo trì khi chạm ngưỡng đỏ</label>
@@ -83,12 +119,13 @@
           <label>Chi phí bảo trì <input type="number" id="num-cp" value="1" min="0" step="0.5"></label>
           <label>Chi phí hỏng <input type="number" id="num-cf" value="10" min="0" step="1"></label>
         </div>
-        <p class="hint">Bước 7 sẽ tìm ngưỡng tối ưu theo chi phí. Ở đây kéo thử để thấy trade-off:
-          ngưỡng thấp → ít lãng phí nhưng dễ hỏng; ngưỡng cao → an toàn nhưng phí tuổi thọ.</p>
+        <p class="hint">Kéo thử để thấy trade-off: ngưỡng thấp → ít lãng phí nhưng dễ hỏng; ngưỡng cao → an toàn nhưng phí tuổi thọ.
+          Bước 7 (Gradient Boosting, chi phí hỏng = 10× bảo trì): ngưỡng đỏ tối ưu θ* = 11, bỏ phí TB 10 cycle, 0/20 hỏng,
+          rẻ hơn bảo trì định kỳ 34%. θ = 16 (thêm biên an toàn 5) chỉ đắt hơn ~3%.</p>
       </div>
 
       <div class="panel panel-log">
-        <h3>Nhật ký sự kiện</h3>
+        <h3>Nhật ký sự kiện <span class="jp">イベントログ</span></h3>
         <ul class="log" id="log"></ul>
       </div>
     </aside>
@@ -98,9 +135,12 @@
   <div class="drawer-backdrop" id="backdrop" hidden></div>
   <aside class="drawer" id="drawer" hidden>
     <div class="drawer-head">
-      <div>
-        <div class="drawer-title" id="d-title">E01</div>
-        <div class="drawer-sub" id="d-sub"></div>
+      <div class="drawer-id">
+        <div class="drawer-icon" id="d-icon"></div>
+        <div>
+          <div class="drawer-title" id="d-title">E01</div>
+          <div class="drawer-sub" id="d-sub"></div>
+        </div>
       </div>
       <div class="drawer-actions">
         <button class="btn btn-danger" id="d-maintain">🔧 Dừng máy bảo trì</button>
@@ -109,16 +149,38 @@
     </div>
     <div class="drawer-stats" id="d-stats"></div>
     <div class="panel">
-      <h3>RUL dự đoán so với RUL thật</h3>
+      <h3>RUL dự đoán (model đang dùng) so với RUL thật <span class="jp">残存寿命</span></h3>
       <div id="d-rul" class="chart-lg"></div>
     </div>
+    <!-- So sánh mọi model thật trên CÙNG engine này: cùng dữ liệu sensor, chỉ khác model -->
+    <div class="panel" id="d-compare-panel">
+      <h3>So sánh model trên engine này <span class="jp">モデル比較</span>
+        <span class="muted">· cùng sensor, chỉ khác model · rê chuột lên biểu đồ để xem từng cycle</span></h3>
+      <div class="cmp-legend" id="d-cmp-legend"></div>
+      <div id="d-cmp-chart" class="chart-lg"></div>
+      <ul class="cmp-notes" id="d-cmp-notes"></ul>
+      <div id="d-cmp-table"></div>
+      <details class="cmp-help">
+        <summary>Cách đọc bảng này</summary>
+        <dl>
+          <dt>Sai số = dự đoán − thật</dt><dd>Dương (đỏ) = đoán <b>muộn</b>: model nghĩ còn nhiều thời gian hơn thực tế → cảnh báo đến trễ, có thể hỏng. Âm = đoán sớm: an toàn nhưng bảo trì sớm, phí tuổi thọ.</dd>
+          <dt>Val RMSE (20 engine)</dt><dd>Điểm của model trong notebook trên cả 20 validation engine: "trung bình model sai bao nhiêu". Số trên 1 engine có thể tốt hoặc xấu hơn nhiều.</dd>
+          <dt>RMSE engine này</dt><dd>Sai số căn bậc hai trung bình bình phương trên mọi cycle đã chạy của engine này (RUL thật cap 125). Phạt nặng các lần sai lớn.</dd>
+          <dt>RMSE vùng RUL ≤ 50</dt><dd>Chỉ tính các cycle gần hỏng, nơi quyết định bảo trì thật sự xảy ra. Đây là cột quan trọng nhất; trống khi engine chưa tới vùng này.</dd>
+          <dt>Bias</dt><dd>Trung bình sai số có dấu. Dương = model có xu hướng đoán muộn trên engine này.</dd>
+          <dt>% cycle đoán muộn</dt><dd>Tỉ lệ cycle có sai số > 0. RMSE bằng nhau nhưng % đoán muộn cao hơn thì nguy hiểm hơn.</dd>
+          <dt>Độ rung</dt><dd>Trung bình |dự đoán(t) − dự đoán(t−1)|. RUL thật chỉ giảm 1 mỗi cycle, nên số này cao = dự đoán nhảy lung tung, đèn cảnh báo dễ nhấp nháy.</dd>
+          <dt>Báo đỏ lần đầu</dt><dd>Cycle đầu tiên model đưa RUL dự đoán ≤ ngưỡng đỏ, và RUL thật lúc đó. RUL thật lúc báo = số cycle bỏ phí nếu dừng máy ngay; càng nhỏ càng tiết kiệm nhưng gần 0 là suýt hỏng.</dd>
+        </dl>
+      </details>
+    </div>
     <div class="panel">
-      <h3>Sensors <span class="muted">· dải xám = vùng khoẻ (mean ± 2σ lúc engine còn mới) · ↑/↓ = chiều xuống cấp</span></h3>
+      <h3>Sensors <span class="jp">センサー</span> <span class="muted">· dải xám = vùng khoẻ (mean ± 2σ lúc engine còn mới) · ↑/↓ = chiều xuống cấp</span></h3>
       <div class="sensor-grid" id="d-sensors"></div>
     </div>
   </aside>
 
-  <script src="/static/charts.js"></script>
-  <script src="/static/app.js"></script>
+  <script src="/static/charts.js?v=2"></script>
+  <script src="/static/app.js?v=2"></script>
 </body>
 </html>

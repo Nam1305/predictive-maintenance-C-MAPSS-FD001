@@ -6,3 +6,6 @@ data/download/
 data/
 reports/print/*.html
 models/
+
+# Thư mục tạm gom file để upload lên Hugging Face Spaces (deploy/build_static.py)
+deploy/hf_static/
