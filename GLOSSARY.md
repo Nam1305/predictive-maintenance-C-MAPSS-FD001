@@ -82,3 +82,91 @@ Ghi lại các khái niệm theo từng bước của project. Đọc lại file
 | **Hyperparameter** | Tham số mình chọn, không phải model học; chọn trên validation | α của Ridge: chọn 100 (lớn nhất trong 2% so với tốt nhất) |
 | **Bootstrap** | Rút mẫu có hoàn lại để giả lập "có bộ dữ liệu hơi khác" | Rút 80 engine 20 lần, đo độ ổn định hệ số |
 | **Error theo nhóm RUL** | Sai số có dấu chia theo giai đoạn, cho biết model sai ở đâu và về phía nào | Late khoảng 15 cycle ở vùng RUL 26–75 |
+
+## Bước 4: Model cây
+
+| Thuật ngữ | Giải thích ngắn | Ví dụ trong project |
+|---|---|---|
+| **Decision Tree (CART)** | Chuỗi câu hỏi `feature <= threshold`; mỗi lần chia chọn câu hỏi giảm MSE nhiều nhất; leaf dự đoán bằng trung bình label | Gốc: `s4_mean10 <= 1412,4` |
+| **Node / leaf** | Node là một câu hỏi; leaf là điểm cuối, cho ra giá trị dự đoán | Cây 3 tầng có 8 leaf, RUL từ 8 đến 115 |
+| **Overfitting** | Train tốt hơn validation rất nhiều: model học thuộc cả noise của train | Cây không giới hạn: train 0,0, val 19,9 |
+| **Bias–variance trade-off** | Model đơn giản: bias cao (underfit). Model phức tạp: variance cao (overfit). Tốt nhất ở giữa | Val RMSE thấp nhất ở `max_depth = 7` |
+| **Ensemble** | Kết hợp nhiều model thành một | Random Forest, Gradient Boosting |
+| **Bagging (Random Forest)** | Train nhiều cây sâu **độc lập** trên bootstrap + random feature subset, rồi lấy **trung bình** → giảm variance | 1 cây 20,3 → 200 cây 12,1 |
+| **`max_features`** | Mỗi node chỉ xét ngẫu nhiên một phần feature, để các cây khác nhau | 0,33 → 28/84 feature mỗi node |
+| **Boosting (Gradient Boosting)** | Train cây **nối tiếp**, mỗi cây nhỏ học residual của các cây trước → giảm bias | `HistGradientBoostingRegressor`, cùng họ XGBoost, LightGBM |
+| **Residual** | Phần còn sai = thật − dự đoán hiện tại; với MSE chính là (âm) gradient | Cây thứ k học residual sau k−1 cây |
+| **Learning rate (boosting)** | Mỗi cây chỉ sửa một phần lỗi; nhỏ thì cần nhiều cây hơn nhưng ổn định hơn | lr 0,3: tốt nhất 12,4 rồi tăng lại; lr 0,05: 11,4 |
+| **Parameter / hyperparameter** | Parameter: model tự học (threshold, giá trị leaf). Hyperparameter: ta chọn trước (`max_depth`, `learning_rate`) | |
+| **Cross-validation (k-fold)** | Chia train thành k phần, lần lượt lấy 1 phần đánh giá; báo trung bình ± std | 5 fold trên 80 engine |
+| **GroupKFold** | CV chia theo nhóm, mỗi engine nằm trọn trong 1 fold | KFold theo dòng 7,4 (đẹp giả) và GroupKFold 13,8 |
+| **Random search** | Rút ngẫu nhiên N tổ hợp hyperparameter thay vì thử hết như grid search | 30 tổ hợp: 13,82 → 13,73, nhỏ hơn std giữa fold (0,6) |
+| **Refit trên toàn bộ dữ liệu** | Sau khi chọn xong hyperparameter, train lại model cuối trên mọi dữ liệu có label | Model cuối train trên 100 engine |
+| **Đánh giá test một lần** | Chỉ chạy test sau khi mọi lựa chọn đã xong, không sửa model theo điểm test | Test RMSE 14,1, NASA 288 |
+
+## Bước 5: Deep Learning với LSTM (PyTorch)
+
+| Thuật ngữ | Giải thích ngắn | Ví dụ trong project |
+|---|---|---|
+| **Tensor** | Mảng nhiều chiều của PyTorch: như `np.array`, thêm GPU và autograd | Input LSTM: tensor (batch, 30, 14) |
+| **Gradient** | ∂loss/∂w: tăng w một chút thì loss tăng hay giảm, nhanh cỡ nào. Dương → giảm w | loss = (2w − 4)², tại w = 3: gradient = 8 |
+| **Autograd / backpropagation** | PyTorch ghi lại phép tính, `loss.backward()` đi ngược từ loss về mọi weight theo chain rule | Một lệnh tính gradient cho cả 6.177 weight |
+| **Gradient descent** | Lặp: w ← w − learning rate × gradient | Tìm lại đúng w, b của Linear Regression |
+| **Training loop** | forward → loss → backward → optimizer step (và `zero_grad` vì PyTorch cộng dồn gradient) | Mục 5.2 và 5.6 |
+| **Learning rate** | Độ dài mỗi bước. Quá lớn: diverge. Quá nhỏ: hội tụ rất chậm | lr 1,05: RMSE 96 → 3.797; lr 0,005: còn 68 sau 40 bước |
+| **Loss function (MSE)** | Thứ model tối thiểu hóa khi train; MSE = trung bình bình phương sai số | Label chia 125 để loss có độ lớn khoảng 1 |
+| **Optimizer (Adam)** | Gradient descent có momentum và bước riêng cho từng weight; lr mặc định 0,001 thường dùng được | `torch.optim.Adam(model.parameters(), lr=1e-3)` |
+| **Batch / epoch** | Batch: số mẫu cho một lần update. Epoch: một lượt qua toàn bộ tập train | Batch 256 → 57 update mỗi epoch |
+| **Shuffle** | Xáo thứ tự mẫu mỗi epoch, để batch không toàn cycle liền nhau của một engine | Chỉ shuffle tập train |
+| **Neuron / layer / activation** | Neuron: tổng có trọng số + activation (non-linear). Không có activation thì nhiều layer vẫn chỉ là linear model | `tanh`, `sigmoid` trong LSTM; `nn.Linear(32, 1)` |
+| **RNN / hidden state** | Đọc sequence từng bước, mang theo hidden state làm "trí nhớ" | Hidden state 32 số ở cycle cuối → RUL |
+| **Vanishing gradient** | Gradient bị nhân liên tiếp qua nhiều bước nên tiêu biến; RNN thường không học được quan hệ xa | Vấn đề mà LSTM giải quyết |
+| **LSTM (gates, cell state)** | Cell state cập nhật bằng phép cộng; forget/input/output gate (sigmoid, 0–1) quyết định quên, ghi, xuất | 1 layer, hidden 32: 6.144 weight |
+| **Sequence / padding** | Mẫu = 30 cycle gần nhất × 14 sensor. Cycle đầu chưa đủ 30: lặp lại cycle đầu (edge padding), không điền 0 | X_fit (14.379, 30, 14) |
+| **Dropout** | Lúc train ngẫu nhiên tắt một phần neuron để chống overfit; `model.eval()` thì tắt dropout | Dropout 0,2 trước layer Linear |
+| **Early stopping / patience** | Dừng khi loss trên tập riêng không tốt hơn sau K epoch, lấy lại weight tốt nhất | Patience 10, best epoch 15; ES set là 10 engine tách từ train, không dùng validation |
+| **Learning curve** | Train và validation loss theo epoch: cùng giảm = đang học; train giảm, validation đứng/tăng = overfit | Train 13,3 ≈ ES 12,2 ở epoch 15 |
+| **Seed variance** | Cùng cấu hình, đổi random seed cho model khác. Báo cáo trung bình ± std của nhiều seed | Val 12,43 ± 0,20; test 14,05 đến 16,65 |
+| **Ensemble nhiều seed** | Trung bình dự đoán của nhiều model, giảm variance (như bagging) | Val 11,92, tốt hơn cả 3 seed đơn lẻ |
+| **Deep Learning hay ML cổ điển** | Ít dữ liệu dạng bảng và feature tốt: Gradient Boosting. Nhiều dữ liệu thô tần số cao (rung động, ảnh): Deep Learning | Test: GB 14,1 / 288; LSTM ensemble 15,0 / 403 |
+
+## Bước 6: Giải thích model (SHAP)
+
+| Thuật ngữ | Giải thích ngắn | Ví dụ trong project |
+|---|---|---|
+| **Explainability / interpretability** | Trả lời "vì sao model dự đoán như vậy"; kỹ sư chỉ tin và dùng model khi lý do khớp với vật lý | "Engine 5 còn 14 cycle vì s9, s2, s4, s15 đều ở mức sắp hỏng" |
+| **Global / local explanation** | Global: model dựa vào feature nào trên toàn bộ dữ liệu. Local: vì sao một dự đoán cụ thể ra con số đó | Summary plot (global), waterfall plot (local) |
+| **Permutation importance** | Xáo trộn một feature trên validation, đo metric xấu đi bao nhiêu. Dùng được với mọi model | Xáo `s9_mean10`: RMSE tăng 3,3 cycle |
+| **Group permutation** | Xáo cả nhóm feature cùng lúc bằng một hoán vị, để feature "anh em" không đỡ cho nhau | Nhóm `s9+s14`: 8,64, gấp đôi tổng từng feature (4,26) |
+| **Drop-column importance** | Bỏ hẳn feature rồi **train lại**, đo metric xấu đi: thông tin mà feature khác không có | Bỏ `s4`: +0,09 CV RMSE; bỏ cặp `s9`/`s14`: +1,44 |
+| **Correlated feature (trong importance)** | Feature trùng thông tin làm importance bị chia nhỏ (từng cái trông yếu) hoặc thổi phồng (permutation tạo dữ liệu không có thật) | `s9`/`s14` (r = 0,96) |
+| **Shapley value** | Từ lý thuyết trò chơi: chia "lợi nhuận" công bằng bằng cách lấy trung bình đóng góp của mỗi người chơi qua mọi thứ tự tham gia | Người chơi = feature, lợi nhuận = dự đoán − trung bình |
+| **SHAP value** | Đóng góp của một feature vào **một** dự đoán, đơn vị là cycle RUL. Âm: kéo RUL xuống (trông gần hỏng); dương: đẩy lên (trông khỏe) | `s4_mean10` = −10,8 ở cycle cuối engine 54 |
+| **Base value (expected value)** | Dự đoán trung bình khi chưa biết gì về máy; điểm xuất phát của mọi giải thích | 86,96 = RUL trung bình trên train |
+| **Additivity (tính cộng)** | base value + tổng SHAP của mọi feature = dự đoán. Nhờ đó cộng SHAP theo sensor là hợp lệ | Sai số 2·10⁻¹³ |
+| **TreeExplainer** | Tính SHAP **chính xác** và nhanh cho model cây; model khác (LSTM) phải dùng explainer xấp xỉ, chậm hơn | 4 giây cho 4.070 dòng × 84 feature |
+| **Summary plot (beeswarm)** | Mỗi chấm là một dòng, trục x là SHAP, màu là giá trị feature: cho biết feature nào quan trọng và theo chiều nào | `s4_mean10` cao (đậm) nằm bên trái: nhiệt độ cao → RUL thấp |
+| **Dependence plot** | Giá trị feature (x) và SHAP của nó (y): cho thấy **hình dạng** quan hệ | `s4_mean10`: phẳng, rồi gãy tại 1.412,5 |
+| **Waterfall plot** | Từ base value, từng feature cộng/trừ vào cho tới dự đoán của một dòng | Engine 5, cycle 249: 87,0 → 14,1 |
+| **Univariate correlation và model importance** | Correlation đo một sensor đứng riêng; importance đo thông tin sensor **thêm vào** khi đã có sensor khác. Hai thứ hạng có thể rất khác nhau | `s9`: hạng 13 theo EDA, hạng 4 theo SHAP (Spearman 0,26) |
+
+## Bước 7: Chính sách dừng máy theo chi phí
+
+| Thuật ngữ | Giải thích ngắn | Ví dụ trong project |
+|---|---|---|
+| **Maintenance policy** | Quy tắc quyết định **khi nào** dừng máy bảo trì; model chỉ tạo ra tiền khi có policy dùng nó | Run-to-failure, scheduled, predictive |
+| **Run-to-failure** | Chạy tới khi hỏng rồi sửa: không bỏ phí tuổi thọ, nhưng lần nào cũng trả chi phí hỏng | 49,1 / 1.000 cycle |
+| **Scheduled (preventive) maintenance** | Bảo trì mỗi T cycle, bất kể tình trạng máy; T phải an toàn cho engine yếu nhất | T* = 127, bỏ phí 39% tuổi thọ |
+| **Predictive / condition-based maintenance** | Dừng dựa trên tình trạng máy đo được (RUL dự đoán ≤ θ) | θ* = 11: 5,17 / 1.000 cycle, tiết kiệm 34% |
+| **Decision threshold (θ)** | Ngưỡng biến một con số liên tục thành quyết định có/không; là quyết định kinh doanh, chọn bằng chi phí | Dừng khi RUL dự đoán ≤ 11 |
+| **Cost model (C_pm, C_fail)** | Giả định chi phí cho từng kết cục; chỉ **tỷ lệ** giữa chúng ảnh hưởng tới quyết định | C_pm = 1, C_fail = 10 |
+| **Cost rate (renewal-reward)** | Tổng chi phí / tổng thời gian vận hành; tự tính tiền cho tuổi thọ bỏ phí, công bằng giữa các policy | Tổng chi phí đều 20, nhưng 2.540 so với 3.869 cycle |
+| **Out-of-fold (OOF) prediction** | Dự đoán cho mỗi dòng bằng model **không** train trên engine đó (`cross_val_predict` + `GroupKFold`); dùng để chọn ngưỡng không bị lạc quan | Train in-sample RMSE 6,8 so với OOF 13,7 |
+| **Asymmetric cost curve** | Lệch ngưỡng về hai phía tốn khác nhau: phía rủi ro là vách đứng, phía an toàn là dốc thoải | θ* − 5: +84%; θ* + 5: +3% |
+| **Safety margin** | Cố ý chọn ngưỡng an toàn hơn tối ưu một chút, như phí bảo hiểm cho rủi ro dữ liệu chưa thấy | θ = 16 vẫn tiết kiệm 32% |
+| **False positive / false negative (bảo trì)** | FP: dừng máy khi còn khỏe (bỏ phí, chi phí mềm). FN: không cảnh báo khi sắp hỏng (C_fail, chi phí cứng) | FN đắt gấp 10 lần |
+| **Precision / recall** | Precision = TP/(TP+FP): alarm có đúng không. Recall = TP/(TP+FN): bắt được bao nhiêu trường hợp sắp hỏng | Theo dòng: 1,00 / 0,35; theo engine: 20/20 dừng kịp |
+| **F1 và metric theo chi phí** | F1 coi FP và FN ngang giá; khi chi phí không đối xứng, ngưỡng tối ưu theo F1 khác ngưỡng tối ưu theo tiền | θ_F1 = 31 đắt hơn θ* 12% |
+| **Sensitivity analysis** | Đổi giả định (tỷ lệ chi phí) rồi xem quyết định và kết luận có đổi không | Tỷ lệ 5, 10, 20: vẫn tiết kiệm 34–41% |
+| **Paired bootstrap** | Rút lại cùng một bộ engine cho cả hai policy để so sánh, loại nhiễu do engine dễ/khó | Tiết kiệm 34%, khoảng 90%: 29–39% |
+| **Value of accuracy** | Model tốt hơn được quy ra tiền: sai số nhỏ hơn → biên an toàn hẹp hơn → bỏ phí ít hơn | Ridge 88%, GB 92% mức tiết kiệm tối đa |

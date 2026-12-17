@@ -1,0 +1,15 @@
+,RMSE,MAE,NASA
+Baseline: đoán trung bình,41.72,36.93,315.94
+Linear Regression: raw sensor,19.9,15.12,6.77
+Linear Regression: rolling window,14.78,11.59,3.28
+Ridge (alpha=100): rolling window,15.01,11.83,3.32
+Decision Tree: không giới hạn,19.86,12.15,25.2
+Decision Tree: max_depth=7,15.85,10.86,7.54
+Random Forest,12.11,8.67,2.65
+"Gradient Boosting: lr=0.05, 200 cây",11.45,8.01,2.36
+Gradient Boosting: tuned,11.46,8.06,2.36
+Gradient Boosting: tuned (train lại),11.46,8.06,2.36
+LSTM seed 42,12.37,8.36,2.72
+LSTM seed 0,12.7,8.46,3.11
+LSTM seed 1,12.21,9.03,2.27
+LSTM ensemble (3 seed),11.92,8.37,2.42

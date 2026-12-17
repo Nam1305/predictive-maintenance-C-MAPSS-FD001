@@ -1,0 +1,4 @@
+,Test RMSE,Test MAE,Test NASA (tổng)
+Baseline: đoán trung bình,43.07,35.9,33629.23
+Ridge (alpha=100): rolling window,16.74,13.59,438.04
+Gradient Boosting: tuned,14.12,10.85,288.39

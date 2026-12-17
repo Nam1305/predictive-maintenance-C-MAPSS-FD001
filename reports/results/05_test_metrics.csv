@@ -1,0 +1,8 @@
+,Test RMSE,Test MAE,Test NASA (tổng)
+Baseline: đoán trung bình,43.07,35.9,33629.23
+Ridge (alpha=100): rolling window,16.74,13.59,438.04
+Gradient Boosting: tuned,14.12,10.85,288.39
+LSTM seed 42,14.05,10.45,285.3
+LSTM seed 0,16.65,12.01,710.68
+LSTM seed 1,15.64,11.63,451.51
+LSTM ensemble (3 seed),15.0,11.09,402.5
