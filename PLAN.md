@@ -312,7 +312,7 @@ Nếu bị chậm, **ưu tiên giữ bước 7** (đây là điểm khác biệt
 - `requirements.txt` đã pin phiên bản (Python 3.14, torch CPU).
 - CV: cập nhật mục project trong `CV/cv_AIE_HOYA.tex` (file HOYA đã có sẵn, `cv_AIE.tex` giữ nguyên) với số thật: test RMSE 14,1 so với 16,7, tiết kiệm 34%, 0/20 hỏng; bỏ "1D-CNN" vì chưa làm; thêm Scikit-learn vào Technical Skills.
 - `INTERVIEW.md`: bài nói 2 phút (tiếng Anh), trả lời 3 câu hỏi chuẩn bị thêm, bảng câu hỏi dễ bị hỏi vặn.
-- Còn lại: push lên GitHub (cần tạo repo public), tự ôn theo `INTERVIEW.md`.
+- Đã push lên GitHub (public): https://github.com/Nam1305/predictive-maintenance-C-MAPSS-FD001. Còn lại: tự ôn theo `INTERVIEW.md`.
 
 **Công việc**
 1. **README.md** (tiếng Anh): bài toán, dữ liệu, cách tiếp cận, bảng kết quả, 3–4 biểu đồ chính, giới hạn và hướng phát triển, hướng dẫn chạy lại.
@@ -370,7 +370,7 @@ Tổng chi phí của 20 engine đánh lừa: định kỳ và dự đoán đề
 - [x] Bước 5: LSTM với PyTorch
 - [x] Bước 6: Giải thích model (SHAP)
 - [x] Bước 7: Chính sách dừng máy theo chi phí
-- [x] Bước 8: README, CV, ôn phỏng vấn (còn push GitHub)
+- [x] Bước 8: README, CV, ôn phỏng vấn
 
 ## 8. Rủi ro và cách xử lý
 
